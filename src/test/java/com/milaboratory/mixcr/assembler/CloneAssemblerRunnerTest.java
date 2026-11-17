@@ -45,7 +45,7 @@ public class CloneAssemblerRunnerTest {
     @Test
     public void test1() throws Exception {
         String[] str = {"sequences/sample_IGH_R1.fastq", "sequences/sample_IGH_R2.fastq"};
-        CloneSet cloneSet = runFullPipeline(str);
+        CloneSet cloneSet = runFullPipeline(1, str);
         System.out.println("\n\n");
         for (Clone clone : cloneSet) {
             System.out.println(clone);
@@ -59,7 +59,14 @@ public class CloneAssemblerRunnerTest {
         }
     }
 
-    private static CloneSet runFullPipeline(String... fastqFiles) throws IOException, InterruptedException {
+    /** Clone clustering searches on several threads; the clones must be the same as with one thread */
+    @Test
+    public void clonesDoNotDependOnClusteringThreads() throws Exception {
+        String[] str = {"sequences/sample_IGH_R1.fastq", "sequences/sample_IGH_R2.fastq"};
+        assertCSEquals(runFullPipeline(1, str), runFullPipeline(4, str));
+    }
+
+    private static CloneSet runFullPipeline(int clusteringThreads, String... fastqFiles) throws IOException, InterruptedException {
         //building alignments
         VDJCAlignerParameters alignerParameters = Objects.requireNonNull(VDJCParametersPresets.getByName("default"));
         VDJCAligner aligner = fastqFiles.length == 1 ? new VDJCAlignerS(alignerParameters) : new VDJCAlignerWithMerge(alignerParameters);
@@ -106,11 +113,13 @@ public class CloneAssemblerRunnerTest {
 
         System.out.println(GlobalObjectMappers.toOneLine(assemblerParameters));
 
+        CloneAssembler assembler = new CloneAssembler(TagsInfo.NO_TAGS, assemblerParameters, true,
+                aligner.getUsedGenes(), alignerParameters, TempFileManager.systemTempFolderDestination("test.assemble"));
+        assembler.setClusteringThreads(clusteringThreads);
         CloneAssemblerRunner assemblerRunner = new CloneAssemblerRunner(
                 PreCloneReader.fromAlignments(alignmentsProvider, assemblerParameters.getAssemblingFeatures(), __ -> {
                 }),
-                new CloneAssembler(TagsInfo.NO_TAGS, assemblerParameters, true, aligner.getUsedGenes(), alignerParameters,
-                        TempFileManager.systemTempFolderDestination("test.assemble")));
+                assembler);
         SmartProgressReporter.startProgressReport(assemblerRunner);
         assemblerRunner.run();
 
