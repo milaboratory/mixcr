@@ -164,6 +164,18 @@ object CommandAssemble {
         @Mixin
         lateinit var useLocalTemp: UseLocalTempOption
 
+        @set:Option(
+            description = ["Threads for clustering of clonotypes (correction of PCR and sequencing errors). Default is 1."],
+            names = ["--clustering-threads"],
+            paramLabel = "<n>",
+            order = OptionsOrder.main + 10_450
+        )
+        private var clusteringThreads = 1
+            set(value) {
+                if (value <= 0) throw ValidationException("--clustering-threads must be positive")
+                field = value
+            }
+
         private val tempDest by lazy {
             TempFileManager.smartTempDestination(outputFile, ".tmp.", !useLocalTemp.value)
         }
@@ -318,6 +330,7 @@ object CommandAssemble {
                     reportBuilder.setOutputFiles(outputFile)
                     reportBuilder.commandLine = commandLineArguments
                     assembler.setListener(reportBuilder)
+                    assembler.setClusteringThreads(clusteringThreads)
                     val hasBarcodes =
                         inputHeader.tagsInfo.hasTagsWithType(Cell) || inputHeader.tagsInfo.hasTagsWithType(Molecule)
                     val preClones: PreCloneReader = if (hasBarcodes && cmdParam.consensusAssemblerParameters != null) {
