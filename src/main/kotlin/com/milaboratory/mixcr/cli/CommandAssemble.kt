@@ -165,7 +165,7 @@ object CommandAssemble {
         lateinit var useLocalTemp: UseLocalTempOption
 
         @set:Option(
-            description = ["Threads for clustering of clonotypes (correction of PCR and sequencing errors). Default is 1."],
+            description = ["Threads that search for similar clonotypes during clustering (correction of PCR and sequencing errors); clones are the same for any value. More threads use more CPU time in total and can be slower on dense inputs. Default is 1."],
             names = ["--clustering-threads"],
             paramLabel = "<n>",
             order = OptionsOrder.main + 10_450
