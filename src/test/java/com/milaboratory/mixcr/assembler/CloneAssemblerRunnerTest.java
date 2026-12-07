@@ -42,10 +42,12 @@ import static com.milaboratory.mixcr.tests.MiXCRTestUtils.dummyHeader;
 import static com.milaboratory.mixcr.tests.MiXCRTestUtils.emptyFooter;
 
 public class CloneAssemblerRunnerTest {
+    private static final ClusteringFilter FILTER = new AdvancedClusteringFilter(1E-3, 1E-3, 1E-4);
+
     @Test
     public void test1() throws Exception {
         String[] str = {"sequences/sample_IGH_R1.fastq", "sequences/sample_IGH_R2.fastq"};
-        CloneSet cloneSet = runFullPipeline(str);
+        CloneSet cloneSet = runFullPipeline(1, FILTER, str);
         System.out.println("\n\n");
         for (Clone clone : cloneSet) {
             System.out.println(clone);
@@ -59,7 +61,18 @@ public class CloneAssemblerRunnerTest {
         }
     }
 
-    private static CloneSet runFullPipeline(String... fastqFiles) throws IOException, InterruptedException {
+    /** Clone clustering searches on several threads; the clones must be the same as with one thread */
+    @Test
+    public void clonesDoNotDependOnClusteringThreads() throws Exception {
+        String[] str = {"sequences/sample_IGH_R1.fastq", "sequences/sample_IGH_R2.fastq"};
+        // High background rates let the filter merge clones of this input
+        ClusteringFilter merging = new AdvancedClusteringFilter(1E-3, 0.1, 0.1);
+        CloneSet oneThread = runFullPipeline(1, merging, str);
+        Assert.assertTrue(oneThread.getClones().size() < runFullPipeline(1, FILTER, str).getClones().size());
+        assertCSEquals(oneThread, runFullPipeline(4, merging, str));
+    }
+
+    private static CloneSet runFullPipeline(int clusteringThreads, ClusteringFilter filter, String... fastqFiles) throws IOException, InterruptedException {
         //building alignments
         VDJCAlignerParameters alignerParameters = Objects.requireNonNull(VDJCParametersPresets.getByName("default"));
         VDJCAligner aligner = fastqFiles.length == 1 ? new VDJCAlignerS(alignerParameters) : new VDJCAlignerWithMerge(alignerParameters);
@@ -101,16 +114,18 @@ public class CloneAssemblerRunnerTest {
         CloneAssemblerParameters assemblerParameters = new CloneAssemblerParameters(
                 new GeneFeature[]{GeneFeature.CDR3}, 12,
                 QualityAggregationType.Average,
-                new CloneClusteringParameters(2, 1,  TreeSearchParameters.ONE_MISMATCH, new AdvancedClusteringFilter(1E-3, 1E-3, 1E-4)),
+                new CloneClusteringParameters(2, 1,  TreeSearchParameters.ONE_MISMATCH, filter),
                 factoryParameters, true, true, false, 0.4, 2.0, 2.0, true, (byte) 20, .8, "2 of 6", (byte) 15, null);
 
         System.out.println(GlobalObjectMappers.toOneLine(assemblerParameters));
 
+        CloneAssembler assembler = new CloneAssembler(TagsInfo.NO_TAGS, assemblerParameters, true,
+                aligner.getUsedGenes(), alignerParameters, TempFileManager.systemTempFolderDestination("test.assemble"));
+        assembler.setClusteringThreads(clusteringThreads);
         CloneAssemblerRunner assemblerRunner = new CloneAssemblerRunner(
                 PreCloneReader.fromAlignments(alignmentsProvider, assemblerParameters.getAssemblingFeatures(), __ -> {
                 }),
-                new CloneAssembler(TagsInfo.NO_TAGS, assemblerParameters, true, aligner.getUsedGenes(), alignerParameters,
-                        TempFileManager.systemTempFolderDestination("test.assemble")));
+                assembler);
         SmartProgressReporter.startProgressReport(assemblerRunner);
         assemblerRunner.run();
 
