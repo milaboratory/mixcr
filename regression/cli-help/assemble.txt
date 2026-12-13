@@ -1,9 +1,10 @@
 Usage: mixcr assemble [--write-alignments] [--cell-level] [--sort-by-sequence]
-                      [--dont-infer-threshold] [--high-compression] [--assemble-clonotypes-by
-                      <gene_features>] [--split-clones-by <gene_type>]... [--dont-split-clones-by
-                      <gene_type>]... [-O <key=value>]... [-P <key=value>]... [--report <path>]
-                      [--json-report <path>] [--use-local-temp] [--force-overwrite] [--no-warnings]
-                      [--verbose] [--help] alignments.vdjca clones.(clns|clna)
+                      [--dont-infer-threshold] [--clustering-threads <n>] [--high-compression]
+                      [--assemble-clonotypes-by <gene_features>] [--split-clones-by <gene_type>]...
+                      [--dont-split-clones-by <gene_type>]... [-O <key=value>]... [-P
+                      <key=value>]... [--report <path>] [--json-report <path>] [--use-local-temp]
+                      [--force-overwrite] [--no-warnings] [--verbose] [--help] alignments.vdjca
+                      clones.(clns|clna)
 Assemble clones.
       alignments.vdjca       Path to input file with alignments.
       clones.(clns|clna)     Path where to write assembled clones.
@@ -24,6 +25,11 @@ Assemble clones.
                                Default value determined by the preset.
       --dont-infer-threshold Turns off automatic inference of minRecordsPerConsensus parameter.
                                Default value determined by the preset.
+      --clustering-threads <n>
+                             Threads that search for similar clonotypes during clustering
+                               (correction of PCR and sequencing errors); clones are the same for
+                               any value. More threads use more CPU time in total and can be slower
+                               on dense inputs. Default is 1.
       --high-compression     Use higher compression for output file.
       --assemble-clonotypes-by <gene_features>
                              Specify gene features used to assemble clonotypes. One may specify any
